@@ -1,0 +1,15 @@
+import cv2
+cap = cv2.VideoCapture("C:/Users/ZBY/Videos/original_video.mp4")
+print(f"打开成功:{cap.isOpened()}")
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = int(cap.get(cv2.CAP_PROP_FPS))
+print(f"分辨率{w}*{h},帧率{fps}")
+cap.set(cv2.CAP_PROP_POS_FRAMES,100)
+ret,frame = cap.read()
+print(f"读到帧：{ret}，形状{frame.shape}")
+
+cv2.imshow("frame",frame)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+cap.release()

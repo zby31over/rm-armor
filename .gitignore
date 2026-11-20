@@ -1,0 +1,18 @@
+# 虚拟环境：几千个文件，绝对不能进仓库
+.venv/
+venv/
+env/
+
+# PyCharm 项目配置
+.idea/
+
+# Python 运行缓存
+__pycache__/
+*.py[cod]
+
+# 临时输出目录
+out/
+
+# 系统垃圾文件
+Thumbs.db
+.DS_Store
