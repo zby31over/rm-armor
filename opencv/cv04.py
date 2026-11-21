@@ -1,0 +1,21 @@
+import cv2
+path = "C:/Users/ZBY/Videos/original_video.mp4"
+cap = cv2.VideoCapture(path)
+print(f"打开成功:{cap.isOpened()}")
+if not cap.isOpened():
+    raise SystemExit()
+cap.set(cv2.CAP_PROP_POS_FRAMES,1500)
+ret,frame = cap.read()
+gray = cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
+blur = cv2.GaussianBlur(gray,(5,5),0)
+t,binary = cv2.threshold(blur,190,255,cv2.THRESH_BINARY)
+print(f"整图{gray.shape},二值图{binary.shape}")
+print(f"灯条A {blur[1050,1000]} → {binary[1050,1000]}")
+print(f"背景 {blur[1050,1100]} → {binary[1050,1100]}")
+print(f"灯条B {blur[1050,1230]} → {binary[1050,1230]}")
+print(f"白像素总数 {int((binary > 0).sum())}")
+cv2.imshow("blur",blur)
+cv2.imshow("binary",binary)
+cv2.waitKey(0)
+cv2.destroyAllWindows()
+cap.release()
