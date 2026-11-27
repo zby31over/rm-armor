@@ -101,4 +101,17 @@ for k in range(4):
 rms = (total/4) ** 0.5
 print(f"重投影 RMS={rms:.3f}px")
 cv2.imwrite("result_vis.png",frame)
+# 7 导出GT：契约的一行 CSV
+with open("result.csv","w") as f:
+    f.write("frame,x0,y0,x1,y1,x2,y2,x3,y3,rx,ry,rz,tx,ty,tz,rms\n")
+    line = "1500"
+    for xy in armor:
+        line += f",{xy[0]},{xy[1]}"
+    for v in rvec.reshape(3):
+        line += f",{v:.6f}"
+    for v in tvec.reshape(3):
+        line += f",{v:.6f}"
+    line += f",{rms:.3f}"
+    f.write(line + "\n")
+print("已导出 result.csv")
 cap.release()
