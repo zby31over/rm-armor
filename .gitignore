@@ -16,3 +16,8 @@ out/
 # 系统垃圾文件
 Thumbs.db
 .DS_Store
+
+# 模型权重与导出产物：可重新生成、体积大，不进仓库
+# yolov8n.pt 由 ov02.py 首次运行自动下载；yolov8n_openvino_model/ 由 export 生成
+openvino/yolov8n.pt
+openvino/yolov8n_openvino_model/
