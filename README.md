@@ -1,0 +1,126 @@
+# RoboMaster 装甲板视觉考核 · 答卷工程
+
+Python + OpenCV 实现「灯条检测 → 4 角点导出 → solvePnP 位姿解算 → 重投影 RMS 验证」全流程。
+无 GPU、纯 CPU、离线单帧处理，轻薄本可跑。
+
+---
+
+## 快速开始
+
+```bash
+# 1 环境（详见 docker.md 第 3 节）
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+pip install opencv-python numpy openvino ultralytics
+
+# 2 跑
+cd armor_pipeline
+python main.py
+```
+
+必须**先 `cd armor_pipeline` 再运行**：`result.csv` / `result_vis.png` 写的是相对路径，落在当前工作目录。
+
+参数：
+
+```bash
+python main.py --frame 1500
+python main.py --video "D:/data/other.mp4" --frame 2000
+```
+
+| 参数 | 含义 | 默认值 |
+|---|---|---|
+| `--video` | 输入视频 | `C:/Users/ZBY/Videos/original_video.mp4` |
+| `--frame` | 取第几帧 | `1500` |
+
+换视频时改 `config.py` 的 `VIDEO_PATH`，或用 `--video` 传。
+
+---
+
+## 目录结构
+
+```
+D:\python_demo\
+├── README.md              ← 本文件：运行方式
+├── docker.md              ← 环境安装 / 镜像构建 / 运行方法
+├── .gitignore
+├── armor_pipeline\        ← 主程序（一条命令跑通）
+│   ├── config.py          ← 所有可调数字：内参 K/D、装甲板尺寸、阈值、视频路径
+│   ├── detector.py        ← 图像处理：找轮廓→筛灯条→4 角点排序→配对成装甲板
+│   ├── pnp_solver.py      ← solvePnP + projectPoints + RMS
+│   ├── main.py            ← 入口：读帧→检测→解算→画图→导出 CSV
+│   └── result.csv         ← 样例输出（第 1500 帧）
+├── openvino\              ← E 项：YOLO / OpenVINO 实验链
+│   ├── ov01.py            ← 自建最小 IR，理解 .xml + .bin
+│   ├── ov02.py            ← 导出真 YOLO IR（yolov8n）
+│   └── ov03.py            ← 真视频帧前处理 + 推理 + 输出解析成 4 角点
+└── opencv\                ← 学习过程脚本（cv01–cv08）与滤波说明
+    ├── reference.py       ← 早期单文件参考实现（本工程由它拆分而来）
+    └── 滤波说明.md        ← 附加分：滑动平均滤波原理与前后数据对比
+```
+
+**改参数只动 `config.py`**，不用翻代码。
+
+---
+
+## 输出
+
+`result.csv` 一行，16 列：
+
+```
+frame, x0,y0, x1,y1, x2,y2, x3,y3, rx,ry,rz, tx,ty,tz, rms
+```
+
+- `x0..y3`：装甲板 4 角点，顺序 **左上 → 右上 → 右下 → 左下**（图像像素）
+- `rx,ry,rz`：旋转向量（solvePnP 输出）
+- `tx,ty,tz`：平移向量，**单位米**，`tz` 即距离
+- `rms`：重投影均方根误差，**单位像素**
+
+`result_vis.png`：灯条绿色旋转框、红色角点、黄色编号（可在代码里换颜色/线宽）。
+
+---
+
+## 基准结果（第 1500 帧，实跑）
+
+```
+筛出灯条 6 根
+装甲板4角 [(999, 1001), (1234, 1030), (1226, 1111), (993, 1081)]
+解算成功 True  距离 Z = 2.057 m
+重投影 RMS = 0.211 px      （考卷验收线：rms < 1 px）
+```
+
+参数口径：6mm 镜头内参 `fx=3571.19 / fy=3569.02 / cx=683.60 / cy=565.58`；视频内目标均为步兵，装甲板按 small **135 × 55 mm**，3D 物点与 `tvec` 统一用米。
+
+> 注意：`RMS < 1px` 只说明「角点与位姿自洽」，不保证距离合理。本答卷额外做了距离合理性检查（Z≈2m 与近处装甲板视觉大小相符）。
+
+---
+
+## 算法链（对应考卷得分点）
+
+| 步骤 | 代码位置 | 说明 |
+|---|---|---|
+| 读取视频 + 判空 | `main.py` | `VideoCapture` + `isOpened()` |
+| 灰度 / 高斯 / 二值化 | `detector.py` | `cvtColor` → `GaussianBlur(5,5)` → `threshold(190)` |
+| 找轮廓 / 筛灯条 | `detector.py` | 面积 > 100 且高宽比 > 2 |
+| 4 角点 + 排序 | `detector.py` | `minAreaRect` + `boxPoints`，按 x±y 排成 TL/TR/BR/BL |
+| 配对成装甲板 | `detector.py` | 打擂台：高度差 + 中心 y 差打分，取最小 |
+| 画框 / 标点 / 编号 | `main.py` | `polylines` / `circle` / `putText` |
+| 导出角点 | `main.py` | 写 `result.csv` |
+| PnP 位姿 | `pnp_solver.py` | `cv2.solvePnP(obj, img, K, D)` |
+| 重投影 + RMS | `pnp_solver.py` | `cv2.projectPoints` 后逐点算误差 |
+
+附加分：滑动平均滤波见 `opencv/cv08.py` 与 `opencv/滤波说明.md`（Z 波动 0.3522m → 0.1325m）。
+
+---
+
+## 依赖
+
+Python 3.11+（本机实跑 3.15.2）、`opencv-python`、`numpy`；`openvino/` 目录另需 `openvino`、`ultralytics`。
+镜像构建与换机复现步骤见 **`docker.md`**。
+
+---
+
+## 说明
+
+- 本仓库为**答题人自己的答卷工程**，考卷原文不作修改。
+- 大权重（`yolov8n.pt` 6.5MB、`yolov8n_openvino_model/` 12.9MB）与每次运行覆盖的 `result_vis.png` 已由 `.gitignore` 排除，按 `openvino/ov02.py` 可重新生成。
+- E 项当前进度：L0 已跑通 IR 导出、真帧推理与输出解析；公开 `yolov8n` 是 COCO 80 类模型，**认不出装甲板**，自训模型属后续模块。
