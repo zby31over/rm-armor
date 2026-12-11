@@ -21,3 +21,8 @@ MIN_HW_RATIO = 2.0
 #默认输入
 VIDEO_PATH = "C:/Users/ZBY/Videos/original_video.mp4"
 DEFAULT_FRAME = 1500
+
+#红蓝模式参数
+DEFAULT_MODE = "auto"  #auot/red/blue
+COLOR_BRIGHT = 150   #只看比它亮的像素（灯条本身）
+COLOR_RB_GAP = 60    #|R-B|超过它才判色，否则unknown

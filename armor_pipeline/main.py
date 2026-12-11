@@ -10,6 +10,8 @@ def main():
     ap =argparse.ArgumentParser()
     ap.add_argument("--video",default=config.VIDEO_PATH)
     ap.add_argument("--frame",type=int,default=config.DEFAULT_FRAME)
+    ap.add_argument("--mode",default=config.DEFAULT_MODE,
+                    choices=["auto","red","blue"])
     args = ap.parse_args()
 
     cap = cv2.VideoCapture(args.video)
@@ -28,9 +30,11 @@ def main():
         return
 
     lights = detector.find_lights(frame)
-    print(f"筛出灯条{len(lights)}根")
+    colors = detector.colors_of(frame,lights)
+    print(f"模式{args.mode} | 各灯条的颜色{colors}")
+    armor = detector.pair_lights(lights,frame,args.mode)
 
-    armor = detector.pair_lights(lights)
+
     if armor is None:
         print("没配到装甲板")
         return

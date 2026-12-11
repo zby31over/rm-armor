@@ -1,6 +1,7 @@
 from pydoc_data.topics import topics
 
 import cv2
+import numpy as np
 import config
 
 def find_lights(frame):
@@ -29,7 +30,7 @@ def find_lights(frame):
             lights.append(corners)
     return lights
 
-def pair_lights(lights):
+def pair_lights(lights,frame,mode):
     if len(lights) < 2:
         return None
 
@@ -46,10 +47,14 @@ def pair_lights(lights):
             if q[1] < top:top = q[1]
             if q[1] > bottom:bottom:bottom = q[1]
         return bottom - top
-
+    colors = [light_color(frame,c) for c in lights]
     best,best_score = None,1e9
     for i in range(len(lights)):
+        if mode != "auto" and colors[i] !=mode:
+            continue
         for j in range(i + 1,len(lights)):
+            if mode != "auto" and colors[j] !=mode:
+                continue
             a,b = lights[i],lights[j]
             ax,_ = center(a)
             bx,_ = center(b)
@@ -64,3 +69,20 @@ def pair_lights(lights):
         return None
     L,R,i,j = best
     return [L[0],R[1],R[2],L[3]]
+def light_color(frame,corners):
+    pts = np.array(corners,dtype=np.int32)
+    x,y,w,h = cv2.boundingRect(pts)
+    roi = frame[y:y+h,x:x+w]
+    bright = roi.max(axis=2) > config.COLOR_BRIGHT
+    if bright.sum() == 0:
+        return "unknown"
+    r = roi[:,:,2][bright].mean()   #BGR 第二通道 = R
+    b = roi[:,:,0][bright].mean()   #BGR第0通道 = B
+    gap = r - b
+    if gap > config.COLOR_RB_GAP:
+        return "red"
+    if gap < -config.COLOR_RB_GAP:
+        return "blue"
+    return "unknown"
+def colors_of(frame,lights):
+    return [light_color(frame,c) for c in lights]
