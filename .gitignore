@@ -24,3 +24,6 @@ openvino/yolov8n_openvino_model/
 
 # 主线工程的运行产物：每次运行都会覆盖，不入库
 armor_pipeline/result_vis.png
+
+# 伪标签数据集：由 armor_pipeline/auto_label.py 一条命令重新生成，107 张图片太占仓库
+dataset/
