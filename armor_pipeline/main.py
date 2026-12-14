@@ -5,13 +5,14 @@ import numpy as np
 import config
 import detector
 import pnp_solver
+import yolo_detector
 
 def main():
     ap =argparse.ArgumentParser()
     ap.add_argument("--video",default=config.VIDEO_PATH)
     ap.add_argument("--frame",type=int,default=config.DEFAULT_FRAME)
-    ap.add_argument("--mode",default=config.DEFAULT_MODE,
-                    choices=["auto","red","blue"])
+    ap.add_argument("--mode",default=config.DEFAULT_MODE,choices=["auto","red","blue"])
+    ap.add_argument("--detector",default="cv",choices=["cv","yolo"])
     args = ap.parse_args()
 
     cap = cv2.VideoCapture(args.video)
@@ -29,10 +30,14 @@ def main():
         print("读帧失败")
         return
 
-    lights = detector.find_lights(frame)
-    colors = detector.colors_of(frame,lights)
-    print(f"模式{args.mode} | 各灯条的颜色{colors}")
-    armor = detector.pair_lights(lights,frame,args.mode)
+    if args.detector == "cv":
+        lights = detector.find_lights(frame)
+        colors = detector.colors_of(frame,lights)
+        print(f"模式{args.mode} | 各灯条的颜色{colors}")
+        armor = detector.pair_lights(lights,frame,args.mode)
+    else:
+        lights,armor = yolo_detector.find_armor(frame)
+
 
 
     if armor is None:

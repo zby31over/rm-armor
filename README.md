@@ -25,14 +25,22 @@ python main.py
 ```bash
 python main.py --frame 1500
 python main.py --video "D:/data/other.mp4" --frame 2000
+python main.py --mode red              # 只配红色装甲板（auto / red / blue）
+python main.py --detector yolo         # 双轨：YOLO 粗定位 → CV 精修 4 角
 ```
 
 | 参数 | 含义 | 默认值 |
 |---|---|---|
 | `--video` | 输入视频 | `C:/Users/ZBY/Videos/original_video.mp4` |
 | `--frame` | 取第几帧 | `1500` |
+| `--mode` | 灯条颜色过滤：`auto` / `red` / `blue` | `auto` |
+| `--detector` | 检测分支：`cv`（阈值法全图）/ `yolo`（自训模型 + ROI 精修） | `cv` |
 
 换视频时改 `config.py` 的 `VIDEO_PATH`，或用 `--video` 传。
+
+**双轨说明**：默认 `--detector cv` 走纯 OpenCV 链路，不依赖权重文件；`--detector yolo` 加载 `runs/armor/weights/best.pt`（由 `train_yolo.py` 生成），YOLO 只给粗框，框外扩 30px 切 ROI 后仍用 CV 阈值法精修 4 角，再送 `solvePnP`。两条分支在第 1500 帧输出一致（`Z=2.057m / RMS=0.211px`）。`--mode` 只对 `cv` 分支生效。
+
+> `result.csv` / `result_vis.png` 是「谁最后跑就是谁」的生成物，提交样例前最后一条请用 `python main.py --detector cv` 收尾。
 
 ---
 
@@ -47,7 +55,8 @@ D:\python_demo\
 │   ├── config.py          ← 所有可调数字：内参 K/D、装甲板尺寸、阈值、视频路径
 │   ├── detector.py        ← 图像处理：找轮廓→筛灯条→4 角点排序→配对成装甲板
 │   ├── pnp_solver.py      ← solvePnP + projectPoints + RMS
-│   ├── main.py            ← 入口：读帧→检测→解算→画图→导出 CSV
+│   ├── main.py            ← 入口：--detector cv|yolo 双轨 + --mode 颜色过滤
+│   ├── yolo_detector.py   ← E 项：YOLO 自训模型粗定位 → ROI → CV 精修 4 角
 │   ├── auto_label.py      ← E 项：阈值法自动生成伪标签（每 30 帧 + 几何过滤）
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
 │   ├── infer_yolo.py      ← E 项：自训模型给 ROI → CV 精修 4 角 → solvePnP/RMS
