@@ -50,6 +50,7 @@ D:\python_demo\
 │   ├── main.py            ← 入口：读帧→检测→解算→画图→导出 CSV
 │   ├── auto_label.py      ← E 项：阈值法自动生成伪标签（每 30 帧 + 几何过滤）
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
+│   ├── infer_yolo.py      ← E 项：自训模型给 ROI → CV 精修 4 角 → solvePnP/RMS
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
 │   ├── ov01.py            ← 自建最小 IR，理解 .xml + .bin
