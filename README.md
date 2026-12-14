@@ -48,6 +48,8 @@ D:\python_demo\
 │   ├── detector.py        ← 图像处理：找轮廓→筛灯条→4 角点排序→配对成装甲板
 │   ├── pnp_solver.py      ← solvePnP + projectPoints + RMS
 │   ├── main.py            ← 入口：读帧→检测→解算→画图→导出 CSV
+│   ├── auto_label.py      ← E 项：阈值法自动生成伪标签（每 30 帧 + 几何过滤）
+│   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
 │   ├── ov01.py            ← 自建最小 IR，理解 .xml + .bin
@@ -123,4 +125,4 @@ Python 3.11+（本机实跑 3.15.2）、`opencv-python`、`numpy`；`openvino/` 
 
 - 本仓库为**答题人自己的答卷工程**，考卷原文不作修改。
 - 大权重（`yolov8n.pt` 6.5MB、`yolov8n_openvino_model/` 12.9MB）与每次运行覆盖的 `result_vis.png` 已由 `.gitignore` 排除，按 `openvino/ov02.py` 可重新生成。
-- E 项当前进度：L0 已跑通 IR 导出、真帧推理与输出解析；公开 `yolov8n` 是 COCO 80 类模型，**认不出装甲板**，自训模型属后续模块。
+- E 项进度：L0 已跑通 IR 导出、真帧推理与输出解析；公开 `yolov8n` 是 COCO 80 类模型，**认不出装甲板**，因此用 `auto_label.py` 由阈值法生成 107 帧伪标签（train 90 / val 17）、`train_yolo.py` 微调出单类 `armor` 模型，CPU 50 epochs 约 12 分钟，`best.pt` 验证 `P=0.531 / R=0.824 / mAP50=0.706 / mAP50-95=0.574`。`dataset/`、`runs/` 等生成物由 `.gitignore` 排除，两条命令即可复现。
