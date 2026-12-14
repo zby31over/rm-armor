@@ -27,3 +27,6 @@ armor_pipeline/result_vis.png
 
 # 伪标签数据集：由 armor_pipeline/auto_label.py 一条命令重新生成，107 张图片太占仓库
 dataset/
+
+# YOLO 训练产物：权重 6.5MB + 一堆曲线图，由 train_yolo.py 重新训练即可
+runs/
