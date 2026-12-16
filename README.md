@@ -42,6 +42,25 @@ python main.py --detector yolo         # 双轨：YOLO 粗定位 → CV 精修 4
 
 > `result.csv` / `result_vis.png` 是「谁最后跑就是谁」的生成物，提交样例前最后一条请用 `python main.py --detector cv` 收尾。
 
+### 全片多帧统计（L2 验收：统计表 + 最差帧定位）
+
+```bash
+cd armor_pipeline
+python multi_frame.py
+```
+
+每 60 帧抽 1 帧（共 104 帧）跑完整检测+PnP 链，出 `multi_result.csv`（每帧明细）和终端统计摘要。实跑结果：
+
+| 指标 | 数值 |
+|---|---|
+| 成功率 | 81 / 104 帧（77.9%） |
+| Z 中位数 / 范围 | 2.046 m / [0.819, 4.441] m |
+| RMS 中位数 / 范围 | 1.670 px / [0.169, 8.595] px |
+| RMS < 1px | 17 / 81（21.0%） |
+| 最差帧 | 第 4200 帧（RMS 8.595 px，贴边大倾角） |
+
+**口径说明**：题面 `rms<1px` 验收线针对第 1500 帧正面装甲板（实测 0.211px，通过）。全片统计是鲁棒性摸底，斜视角/贴边/只检出 2 根灯条的帧 RMS 天然偏大（近帧中位 1.84px 反而高于远帧 1.20px，因近处装甲板透视畸变更狠）。`worst_frame.png`（最差帧定位图）由脚本生成，属运行产物不入库。
+
 ---
 
 ## 目录结构
@@ -60,6 +79,8 @@ D:\python_demo\
 │   ├── auto_label.py      ← E 项：阈值法自动生成伪标签（每 30 帧 + 几何过滤）
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
 │   ├── infer_yolo.py      ← E 项：自训模型给 ROI → CV 精修 4 角 → solvePnP/RMS
+│   ├── multi_frame.py     ← L2 验收：抽 104 帧跑全链 → 统计表 + 最差帧定位
+│   ├── multi_result.csv   ← 多帧统计表（104 行明细，交付物）
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
 │   ├── ov01.py            ← 自建最小 IR，理解 .xml + .bin
