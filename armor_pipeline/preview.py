@@ -6,7 +6,7 @@ import detector
 # 从头顺序读每一帧，像播放器一样连续播放
 cap = cv2.VideoCapture(config.VIDEO_PATH)
 
-th = 190          # 当前二值化阈值；按 o 在 190 / 120 之间切换对比
+th = 160          # 当前二值化阈值；按 o 在 160 / 190 之间切换对比（160能检出细暗灯条）
 base_threshold = config.BINARY_THRESHOLD
 
 while True:
@@ -31,15 +31,15 @@ while True:
         cv2.polylines(frame, [box], True, (255, 0, 255), 3)
 
     # 左上角显示当前阈值和操作提示
-    cv2.putText(frame, "threshold=%d 灯条=%d | o:190/120 q:quit" % (th, len(lights)),
+    cv2.putText(frame, "threshold=%d 灯条=%d | o:160/190 q:quit" % (th, len(lights)),
                 (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 255), 2)
 
     cv2.imshow("preview", frame)
     key = cv2.waitKey(1) & 0xFF
     if key == ord("q"):          # q 退出
         break
-    elif key == ord("o"):        # o 切换阈值，直观对比橙色识别效果
-        th = 120 if th == 190 else 190
+    elif key == ord("o"):        # o 切换阈值，直观对比细暗灯条检出效果
+        th = 190 if th == 160 else 160
 
 config.BINARY_THRESHOLD = base_threshold   # 退出时还原，不影响别的程序
 cap.release()

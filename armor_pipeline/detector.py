@@ -45,7 +45,7 @@ def pair_lights(lights,frame,mode):
         top = bottom = p[0][1]
         for q in p:
             if q[1] < top:top = q[1]
-            if q[1] > bottom:bottom:bottom = q[1]
+            if q[1] > bottom: bottom = q[1]
         return bottom - top
     colors = [light_color(frame,c) for c in lights]
     best,best_score = None,1e9
