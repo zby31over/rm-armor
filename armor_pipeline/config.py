@@ -26,3 +26,9 @@ DEFAULT_FRAME = 1500
 DEFAULT_MODE = "auto"  #auot/red/blue
 COLOR_BRIGHT = 150   #只看比它亮的像素（灯条本身）
 COLOR_RB_GAP = 60    #|R-B|超过它才判色，否则unknown
+
+#配对间距约束：真实装甲板宽135mm/高55mm，两灯条间距/高度≈2.45
+# 只在这个比例范围内才配成对，过滤掉横跨画面的错误配对
+PAIR_GAP_RATIO_MIN = 1.2
+PAIR_GAP_RATIO_MAX = 6.0
+PAIR_GAP_RATIO_IDEAL = 2.45

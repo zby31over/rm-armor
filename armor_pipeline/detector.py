@@ -55,6 +55,10 @@ def pair_lights(lights,frame,mode):
         for j in range(i + 1,len(lights)):
             if mode != "auto" and colors[j] !=mode:
                 continue
+            # auto 模式只配同色灯条（红配红、蓝配蓝），且不能是 unknown
+            # 一块装甲板两条灯条必同色，跨色配对必错
+            if colors[i] != colors[j] or colors[i] == "unknown":
+                continue
             a,b = lights[i],lights[j]
             ax,_ = center(a)
             bx,_ = center(b)
@@ -62,7 +66,15 @@ def pair_lights(lights,frame,mode):
             _,ly = center(L)
             _,ry = center(R)
             hL,hR = height(L),height(R)
-            score = abs(hL - hR) / max(hL,hR) * 100 + abs(ly - ry) * 0.5
+            # 间距约束：两灯条中心水平距离 / 较高灯条的高度
+            # 真实装甲板此比值≈2.45，超出范围必是错误配对，直接跳过
+            gap = abs(ax - bx)
+            ratio = gap / max(hL, hR, 1)
+            if ratio < config.PAIR_GAP_RATIO_MIN or ratio > config.PAIR_GAP_RATIO_MAX:
+                continue
+            score = (abs(hL - hR) / max(hL,hR) * 100
+                     + abs(ly - ry) * 0.5
+                     + abs(ratio - config.PAIR_GAP_RATIO_IDEAL) * 10)
             if score < best_score:
                 best_score, best = score,(L,R,i,j)
     if best is None:
