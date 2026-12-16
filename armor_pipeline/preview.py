@@ -16,6 +16,10 @@ while True:
 
     config.BINARY_THRESHOLD = th
     lights = detector.find_lights(frame)
+    # 关键：先配对再画框。pair_all 内部要按灯条原始像素判色，
+    # 一旦画上绿框红点，判色就被污染（红会变 unknown），所以必须在画框之前调用。
+    armors = detector.pair_all(lights, frame, "auto")
+
     for corners in lights:
         pts = np.array(corners, dtype=np.int32).reshape(-1, 1, 2)
         cv2.polylines(frame, [pts], True, (0, 255, 0), 2)
@@ -24,9 +28,9 @@ while True:
             cv2.putText(frame, str(n + 1), (xy[0] + 6, xy[1] - 6),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
 
-    # 把配好对的装甲板 4 个角点连成一个粗框（品红色）
-    armor = detector.pair_lights(lights, frame, "auto")
-    if armor:
+    # 把画面里所有装甲板的 4 个角点各连成一个粗框（品红色）
+    # 用 pair_all 而不是 pair_lights：一次框出每辆车，不漏蓝色那辆
+    for armor in armors:
         box = np.array(armor, dtype=np.int32).reshape(-1, 1, 2)
         cv2.polylines(frame, [box], True, (255, 0, 255), 3)
 

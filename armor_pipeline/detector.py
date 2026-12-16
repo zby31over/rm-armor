@@ -98,3 +98,44 @@ def light_color(frame,corners):
     return "unknown"
 def colors_of(frame,lights):
     return [light_color(frame,c) for c in lights]
+
+def pair_all(lights,frame,mode="auto"):
+    """返回画面里所有装甲板对（每根灯条最多用一次）。
+    与 pair_lights 的区别：pair_lights 只返回打分最优的一对（供 main.py 解算基准），
+    pair_all 返回全部合格对（供 preview.py 把每辆车的装甲板都框出来）。
+    约束同 pair_lights：同色配对 + 间距/高度比在 [MIN,MAX] 内。
+    每对格式 [L角0,R角1,R角2,L角3]，按打分从优到劣排序。"""
+    if len(lights) < 2:
+        return []
+    colors = colors_of(frame, lights)
+    def center(p):
+        return (sum(q[0] for q in p)/4, sum(q[1] for q in p)/4)
+    def height(p):
+        return max(q[1] for q in p) - min(q[1] for q in p)
+    cands = []
+    for i in range(len(lights)):
+        for j in range(i+1, len(lights)):
+            if mode != "auto" and (colors[i] != mode or colors[j] != mode):
+                continue
+            if colors[i] != colors[j] or colors[i] == "unknown":
+                continue
+            ax = center(lights[i])[0]
+            bx = center(lights[j])[0]
+            L, R = (lights[i], lights[j]) if ax < bx else (lights[j], lights[i])
+            hL, hR = height(L), height(R)
+            ratio = abs(ax - bx) / max(hL, hR, 1)
+            if ratio < config.PAIR_GAP_RATIO_MIN or ratio > config.PAIR_GAP_RATIO_MAX:
+                continue
+            score = (abs(hL-hR)/max(hL,hR)*100
+                     + abs(center(L)[1]-center(R)[1])*0.5
+                     + abs(ratio-config.PAIR_GAP_RATIO_IDEAL)*10)
+            cands.append((score, i, j, L, R))
+    cands.sort()                       # 打分优的优先占用灯条
+    used = set()
+    out = []
+    for score, i, j, L, R in cands:
+        if i in used or j in used:     # 一根灯条不能同时属于两块装甲板
+            continue
+        used.add(i); used.add(j)
+        out.append([L[0], R[1], R[2], L[3]])
+    return out
