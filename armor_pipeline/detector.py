@@ -139,3 +139,50 @@ def pair_all(lights,frame,mode="auto"):
         used.add(i); used.add(j)
         out.append([L[0], R[1], R[2], L[3]])
     return out
+
+def pair_strict(lights,frame,mode="auto"):
+    """严格配对：在 pair_all 的同色+间距约束基础上，再加两道关——
+    ① 两灯条高度比在 [PAIR_STRICT_HR_MIN, PAIR_STRICT_HR_MAX]（同板灯条大小应接近）
+    ② 两灯条中心 y 坐标差不超过 PAIR_STRICT_YTOL（同板灯条应在同一水平线）
+    目的：把分属两台车/不同距离的灯条挡掉，减少跨车错配。
+    仅用于 preview.py 对比演示，不进交付链 main.py。"""
+    if len(lights) < 2:
+        return []
+    colors = colors_of(frame, lights)
+    def center(p):
+        return (sum(q[0] for q in p)/4, sum(q[1] for q in p)/4)
+    def height(p):
+        return max(q[1] for q in p) - min(q[1] for q in p)
+    cands = []
+    for i in range(len(lights)):
+        for j in range(i+1, len(lights)):
+            if mode != "auto" and (colors[i] != mode or colors[j] != mode):
+                continue
+            if colors[i] != colors[j] or colors[i] == "unknown":
+                continue
+            ax, ay = center(lights[i])
+            bx, by = center(lights[j])
+            L, R = (lights[i], lights[j]) if ax < bx else (lights[j], lights[i])
+            ly, ry = center(L)[1], center(R)[1]
+            hL, hR = height(L), height(R)
+            ratio = abs(ax - bx) / max(hL, hR, 1)
+            if ratio < config.PAIR_GAP_RATIO_MIN or ratio > config.PAIR_GAP_RATIO_MAX:
+                continue
+            hr = hL / max(hR, 1)           # 高度比
+            if hr < config.PAIR_STRICT_HR_MIN or hr > config.PAIR_STRICT_HR_MAX:
+                continue
+            if abs(ly - ry) > config.PAIR_STRICT_YTOL:   # y 对齐
+                continue
+            score = (abs(hL-hR)/max(hL,hR)*100
+                     + abs(ly-ry)*0.5
+                     + abs(ratio-config.PAIR_GAP_RATIO_IDEAL)*10)
+            cands.append((score, i, j, L, R))
+    cands.sort()
+    used = set()
+    out = []
+    for score, i, j, L, R in cands:
+        if i in used or j in used:
+            continue
+        used.add(i); used.add(j)
+        out.append([L[0], R[1], R[2], L[3]])
+    return out

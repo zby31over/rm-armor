@@ -36,3 +36,9 @@ COLOR_RB_GAP = 60    #|R-B|超过它才判色，否则unknown
 PAIR_GAP_RATIO_MIN = 1.2
 PAIR_GAP_RATIO_MAX = 5.0
 PAIR_GAP_RATIO_IDEAL = 2.45
+
+# 严格配对模式（preview 按 k 切换，不进交付链）：在间距约束基础上再加两道关
+# 同一块装甲板两根灯条：高度应相近(比值在此区间)、y坐标应对齐(差不超过YTOL)
+PAIR_STRICT_HR_MIN = 0.6      # 两灯条高度比下限
+PAIR_STRICT_HR_MAX = 1.6      # 两灯条高度比上限
+PAIR_STRICT_YTOL = 60         # 两灯条中心y坐标差容差(px)

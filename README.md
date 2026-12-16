@@ -65,6 +65,8 @@ python multi_frame.py
 
 **多车同屏**：`detector.py` 的 `pair_lights` 只返回打分最优的一对（供 `main.py` 解算基准）；`pair_all` 返回画面里所有合格装甲板对（每根灯条最多用一次），供 `preview.py` 把每辆车都框出来——否则前景蓝车会被远处红车"抢走"配对机会而不框。⚠️ 调用顺序必须为**先配对、后画框**：判色读灯条原始像素，一旦画上绿框红点，红色灯条的 R−B 会被污染成 `unknown` 导致漏框。
 
+**配对模式对比（preview 按 k 切换）**：`global`（`pair_all`，默认）只要求同色 + 间距比 1.2~5.0；`strict`（`pair_strict`）再多两道硬约束——两灯条高度比 0.6~1.6（`PAIR_STRICT_HR_*`）、中心 y 差 ≤60px（`PAIR_STRICT_YTOL`），把分属不同车/距离的灯条挡掉。全片大横框从 6.7% 降到 4.0%，但近处大倾角装甲板（如两蓝灯条 y 差 161px）在 strict 下会被跳过不框。两种模式都只用于演示对比，交付链 `main.py` 始终走 `pair_lights`，基准 `2.039m / 0.181px` 不受影响。
+
 **口径说明**：题面 `rms<1px` 验收线针对第 1500 帧正面装甲板（实测 0.181px，通过）。全片统计是鲁棒性摸底，斜视角/贴边/只检出 2 根灯条的帧 RMS 天然偏大（近帧中位反而高于远帧，因近处装甲板透视畸变更狠）。Z 中位数从 2.4 涨到 2.7、上限到 5.5m，是降阈值后检出了更多原被漏检的远处真实车，不是变差。`worst_frame.png`（最差帧定位图）由脚本生成，属运行产物不入库。
 
 ---
@@ -86,7 +88,7 @@ D:\python_demo\
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
 │   ├── infer_yolo.py      ← E 项：自训模型给 ROI → CV 精修 4 角 → solvePnP/RMS
 │   ├── multi_frame.py     ← L2 验收：抽 104 帧跑全链 → 统计表 + 最差帧定位
-│   ├── preview.py         ← 演示工具：整段视频连续播放，框出所有装甲板(含蓝车)；o 切阈值/q 退出
+│   ├── preview.py         ← 演示工具：整段视频连续播放，框出所有装甲板(含蓝车)；o 切阈值/k 切配对模式/q 退出
 │   ├── multi_result.csv   ← 多帧统计表（104 行明细，交付物）
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
