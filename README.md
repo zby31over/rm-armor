@@ -80,6 +80,7 @@ D:\python_demo\
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
 │   ├── infer_yolo.py      ← E 项：自训模型给 ROI → CV 精修 4 角 → solvePnP/RMS
 │   ├── multi_frame.py     ← L2 验收：抽 104 帧跑全链 → 统计表 + 最差帧定位
+│   ├── preview.py         ← 演示工具：整段视频连续播放+装甲板框；o 切阈值/q 退出
 │   ├── multi_result.csv   ← 多帧统计表（104 行明细，交付物）
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
