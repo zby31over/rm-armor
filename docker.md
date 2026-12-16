@@ -129,12 +129,18 @@ python main.py
 ```bash
 python main.py --frame 1500
 python main.py --video "D:/data/other.mp4" --frame 2000
+python main.py --mode red              # 灯条颜色过滤：auto / red / blue
+python main.py --detector yolo         # 双轨：YOLO 自训模型粗定位 → CV 精修 4 角
 ```
 
 | 参数 | 含义 | 默认值（config.py） |
 |---|---|---|
 | `--video` | 输入视频路径 | `C:/Users/ZBY/Videos/original_video.mp4` |
 | `--frame` | 取第几帧 | `1500` |
+| `--mode` | 灯条颜色过滤：`auto` / `red` / `blue` | `auto` |
+| `--detector` | 检测分支：`cv` / `yolo`（yolo 需先训练出 `best.pt`） | `cv` |
+
+全片多帧统计（L2 验收）另见 `armor_pipeline/multi_frame.py`：每 60 帧抽 1 帧、共 104 帧跑全链，输出统计表与最差帧定位；本机实测成功率 77.9%、RMS 中位 1.670px，细节见 `README.md`。
 
 ### 5.2 Docker 方式
 
@@ -178,4 +184,5 @@ Windows PowerShell 下把 `\` 换行改成反引号 `` ` ``，或写成一行。
 
 - `result_vis.png` 每次运行覆盖，已加入 `.gitignore`，不进仓库；需要图就重跑一次。
 - 大权重 `yolov8n.pt`（6.5MB）和导出的 IR（12.9MB）同样被 `.gitignore` 排除，按 `openvino/ov02.py` 可重新生成。
-- 当前只处理单帧（`--frame`）；全视频批量与 E 项自训模型属于后续模块。
+- 默认处理单帧（`--frame`）；全片批量统计已由 `multi_frame.py` 实现，E 项自训模型已接入 `--detector yolo` 双轨。
+- `result.csv` / `result_vis.png` 为「谁最后跑就是谁」的生成物；交付样例请用 `python main.py --detector cv` 收尾（两分支第 1500 帧输出同为 `Z=2.057m / RMS=0.211px`）。
