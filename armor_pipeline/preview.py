@@ -9,7 +9,7 @@ cap = cv2.VideoCapture(config.VIDEO_PATH)
 th = 160          # 当前二值化阈值；按 o 在 160 / 190 之间切换对比（160能检出细暗灯条）
 base_threshold = config.BINARY_THRESHOLD
 
-strict = False    # 配对模式：False=全局配对(pair_all)，True=按车分开(pair_by_car)；按 k 切换
+strict = True     # 配对模式：默认 True=按车分开(pair_by_car)，结构上杜绝跨车错配；按 k 切到全局(pair_all)对比
 
 while True:
     ret, frame = cap.read()
