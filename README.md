@@ -35,6 +35,7 @@ python main.py --detector yolo         # 双轨：YOLO 粗定位 → CV 精修 4
 | `--frame` | 取第几帧 | `1500` |
 | `--mode` | 灯条颜色过滤：`auto` / `red` / `blue` | `auto` |
 | `--detector` | 检测分支：`cv`（阈值法全图）/ `yolo`（自训模型 + ROI 精修） | `cv` |
+| `--filter` | 主链末端对连续帧的 Z 做滑动平均（参数 `FILTER_*` 在 `config.py`） | 关 |
 
 换视频时改 `config.py` 的 `VIDEO_PATH`，或用 `--video` 传。
 
@@ -90,6 +91,21 @@ python multi_frame.py
 
 ---
 
+## 滤波（附加分 10 分 · 主链末端）
+
+```bash
+cd armor_pipeline
+python main.py --filter
+```
+
+`--filter` 是在主链 `detect_and_solve`（找灯条 → 配对 → solvePnP → 重投影）之后追加的**可选环节**：从 `--frame` 起连续取 `config.FILTER_FRAMES` 帧（默认 10），每帧都走**同一条链**拿 Z，再对 Z 序列做滑动平均（窗口 `FILTER_K=3`，当前帧 + 前 2 帧的算术平均）。不开 `--filter` 时行为与原来完全一致，基准仍是 `2.039m / 0.181px`；`opencv/cv08.py` 是早期独立演示脚本，这里的 Z 不再另写一份检测代码。
+
+**距离合理性检查先行**（题面必写三条之一，也是 `opencv/滤波说明.md` 第 4 节的结论）：以首帧 Z 为锚，后续帧偏离超过 `FILTER_Z_RATIO=25%` 判为「主链锁到另一块板 / 另一辆车」，剔除、不进平滑序列。实跑 1500 起 10 帧：1502、1504~1509 主链打分切到远处另一块板（Z≈4.7m，角点 x≈604~723），属系统性换目标而非随机抖动，滑动平均压不住（不加检查时波动 2.72→2.67m）；剔除后 **0.0092m → 0.0033m**（下降 64%）。`FILTER_Z_RATIO=0` 可关闭检查做对比。
+
+终端打印逐帧对比表与波动范围，并导出 `filter_result.csv`（`frame,z_raw,z_filtered,status`；被剔除帧标 `dropped:距离不合理`，留证据）。原理 / 选型 / 局限见 `opencv/滤波说明.md`。
+
+---
+
 ## 目录结构
 
 ```
@@ -101,7 +117,7 @@ D:\python_demo\
 │   ├── config.py          ← 所有可调数字：内参 K/D、装甲板尺寸、阈值、视频路径
 │   ├── detector.py        ← 图像处理：找轮廓→筛灯条→4 角点排序→配对成装甲板
 │   ├── pnp_solver.py      ← solvePnP + projectPoints + RMS
-│   ├── main.py            ← 入口：--detector cv|yolo 双轨 + --mode 颜色过滤
+│   ├── main.py            ← 入口：--detector cv|yolo 双轨 + --mode 颜色过滤 + --filter 主链滤波
 │   ├── yolo_detector.py   ← E 项：YOLO 自训模型粗定位 → ROI → CV 精修 4 角
 │   ├── auto_label.py      ← E 项：阈值法自动生成伪标签（每 30 帧 + 几何过滤）
 │   ├── train_yolo.py      ← E 项：加载 yolov8n 微调为单类 armor（50 epochs, CPU）
@@ -109,6 +125,7 @@ D:\python_demo\
 │   ├── multi_frame.py     ← L2 验收：抽 104 帧跑全链 → 统计表 + 最差帧定位
 │   ├── preview.py         ← 演示工具：整段视频连续播放；o 切阈值/k 切配对模式(全局↔按车分开)/q 退出
 │   ├── multi_result.csv   ← 多帧统计表（104 行明细，交付物）
+│   ├── filter_result.csv  ← 滤波前后对比表（10 帧，含被剔除帧）
 │   └── result.csv         ← 样例输出（第 1500 帧）
 ├── openvino\              ← E 项：YOLO / OpenVINO 实验链
 │   ├── ov01.py            ← 自建最小 IR，理解 .xml + .bin
@@ -116,7 +133,7 @@ D:\python_demo\
 │   └── ov03.py            ← 真视频帧前处理 + 推理 + 输出解析成 4 角点
 └── opencv\                ← 学习过程脚本（cv01–cv08）与滤波说明
     ├── reference.py       ← 早期单文件参考实现（本工程由它拆分而来）
-    └── 滤波说明.md        ← 附加分：滑动平均滤波原理与前后数据对比
+    └── 滤波说明.md        ← 附加分：滑动平均滤波原理与前后数据对比（主链 --filter 已落地）
 ```
 
 **改参数只动 `config.py`**，不用翻代码。
