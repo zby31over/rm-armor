@@ -140,11 +140,16 @@ def pair_all(lights,frame,mode="auto"):
         out.append([L[0], R[1], R[2], L[3]])
     return out
 
-def pair_strict(lights,frame,mode="auto"):
-    """严格配对：在 pair_all 的同色+间距约束基础上，再加两道关——
-    ① 两灯条高度比在 [PAIR_STRICT_HR_MIN, PAIR_STRICT_HR_MAX]（同板灯条大小应接近）
-    ② 两灯条中心 y 坐标差不超过 PAIR_STRICT_YTOL（同板灯条应在同一水平线）
-    目的：把分属两台车/不同距离的灯条挡掉，减少跨车错配。
+def pair_by_car(lights,frame,mode="auto"):
+    """按车分组配对——把每台车的灯条分开，各自用自己的条件配，不跨车混配。
+
+    思路（与 pair_all 的全局贪心根本不同）：
+    1) 所有灯条按 x 坐标排序；
+    2) 相邻的左右两根判为"同一辆车的两块灯条"，必须同时满足：
+       同色 + 高度相近 + y 对齐 + 间距比合理，才配成一块装甲板；
+    3) 配过的灯条标记用掉，不再参与后续配对 —— 每根灯条只属于一辆车。
+    这样画面里 N 台车就沿 x 方向被切成 N 组，从结构上杜绝"左车右灯条↔右车左灯条"的跨车错配。
+    参数在 config.py 的 PAIR_STRICT_*（高度比、y容差）。
     仅用于 preview.py 对比演示，不进交付链 main.py。"""
     if len(lights) < 2:
         return []
@@ -153,36 +158,29 @@ def pair_strict(lights,frame,mode="auto"):
         return (sum(q[0] for q in p)/4, sum(q[1] for q in p)/4)
     def height(p):
         return max(q[1] for q in p) - min(q[1] for q in p)
-    cands = []
-    for i in range(len(lights)):
-        for j in range(i+1, len(lights)):
-            if mode != "auto" and (colors[i] != mode or colors[j] != mode):
-                continue
-            if colors[i] != colors[j] or colors[i] == "unknown":
-                continue
-            ax, ay = center(lights[i])
-            bx, by = center(lights[j])
-            L, R = (lights[i], lights[j]) if ax < bx else (lights[j], lights[i])
-            ly, ry = center(L)[1], center(R)[1]
-            hL, hR = height(L), height(R)
-            ratio = abs(ax - bx) / max(hL, hR, 1)
-            if ratio < config.PAIR_GAP_RATIO_MIN or ratio > config.PAIR_GAP_RATIO_MAX:
-                continue
-            hr = hL / max(hR, 1)           # 高度比
-            if hr < config.PAIR_STRICT_HR_MIN or hr > config.PAIR_STRICT_HR_MAX:
-                continue
-            if abs(ly - ry) > config.PAIR_STRICT_YTOL:   # y 对齐
-                continue
-            score = (abs(hL-hR)/max(hL,hR)*100
-                     + abs(ly-ry)*0.5
-                     + abs(ratio-config.PAIR_GAP_RATIO_IDEAL)*10)
-            cands.append((score, i, j, L, R))
-    cands.sort()
+    order = sorted(range(len(lights)), key=lambda i: center(lights[i])[0])
     used = set()
     out = []
-    for score, i, j, L, R in cands:
+    for k in range(len(order)-1):
+        i,j = order[k],order[k+1]
         if i in used or j in used:
             continue
+        if colors[i] != colors[j] or colors[i] == "unknown":
+            continue
+        if mode != "auto" and colors[i] != mode:
+            continue
+        ax,_ = center(lights[i]); bx,_ = center(lights[j])
+        L,R = (lights[i],lights[j]) if ax < bx else (lights[j],lights[i])
+        ly,ry = center(L)[1],center(R)[1]
+        hL,hR = height(L),height(R)
+        ratio = abs(ax-bx)/max(hL,hR,1)
+        if ratio < config.PAIR_GAP_RATIO_MIN or ratio > config.PAIR_GAP_RATIO_MAX:
+            continue
+        hr = hL/max(hR,1)
+        if hr < config.PAIR_STRICT_HR_MIN or hr > config.PAIR_STRICT_HR_MAX:
+            continue
+        if abs(ly-ry) > config.PAIR_STRICT_YTOL:
+            continue
         used.add(i); used.add(j)
-        out.append([L[0], R[1], R[2], L[3]])
+        out.append([L[0],R[1],R[2],L[3]])
     return out
