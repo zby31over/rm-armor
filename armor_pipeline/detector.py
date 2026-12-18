@@ -51,30 +51,42 @@ def find_lights(frame):
     for c in contours:
         area = cv2.contourArea(c)
         x,y,w,h = cv2.boundingRect(c)
-        if area > config.MIN_AREA and h / w > config.MIN_HW_RATIO:
-            # 反光过滤：局部对比度 = 灯条峰值 - 周围背景。
-            # 真LED直射对比度>=150；地上泛光漫反射只有85~116，直接丢掉。
-            H,W = gray.shape
-            px0 = max(x - 12, 0); px1 = min(x + w + 12, W)
-            patch = gray[max(y,0):y+h, px0:px1]
-            if patch.size == 0:
+        if h / max(w, 1) <= config.MIN_HW_RATIO:
+            continue
+        # 面积门槛：常规灯条 > MIN_AREA(100)；小尺寸橙灯条走复审（面积 50~100、
+        # 橙色掩码占其 bbox 一半以上、对比度要求提高到 ORANGE_SMALL_CONTRAST）。
+        small = area <= config.MIN_AREA
+        if small:
+            if area <= config.ORANGE_MIN_AREA:
                 continue
-            peak = float(np.percentile(patch.max(axis=1), 90))
-            base = float(np.percentile(patch, 15))
-            if peak - base < config.MIN_LIGHT_CONTRAST:
+            if cv2.countNonZero(orange[y:y+h, x:x+w]) < 0.5 * w * h:
                 continue
-            rect = cv2.minAreaRect(c)
-            pts = cv2.boxPoints(rect)
-            tl = tr = br = bl = pts[0]
-            for p in pts:
-                if p[0] + p[1] < tl[0] + tl[1]:tl = p
-                if p[0] - p[1] > tr[0] - tr[1]:tr = p
-                if p[0] + p[1] > br[0] + br[1]:br = p
-                if p[0] - p[1] < bl[0] - bl[1]:bl = p
-            corners = []
-            for p in [tl,tr,br,bl]:
-                corners.append((int(round(p[0])),int(round(p[1]))))
-            lights.append(corners)
+        # 反光过滤：局部对比度 = 灯条峰值 - 周围背景。
+        # 真LED直射对比度>=150；地上泛光漫反射只有85~116，直接丢掉。
+        H,W = gray.shape
+        px0 = max(x - 12, 0); px1 = min(x + w + 12, W)
+        patch = gray[max(y,0):y+h, px0:px1]
+        if patch.size == 0:
+            continue
+        peak = float(np.percentile(patch.max(axis=1), 90))
+        base = float(np.percentile(patch, 15))
+        contrast = peak - base
+        if contrast < config.MIN_LIGHT_CONTRAST:
+            continue
+        if small and contrast < config.ORANGE_SMALL_CONTRAST:
+            continue
+        rect = cv2.minAreaRect(c)
+        pts = cv2.boxPoints(rect)
+        tl = tr = br = bl = pts[0]
+        for p in pts:
+            if p[0] + p[1] < tl[0] + tl[1]:tl = p
+            if p[0] - p[1] > tr[0] - tr[1]:tr = p
+            if p[0] + p[1] > br[0] + br[1]:br = p
+            if p[0] - p[1] < bl[0] - bl[1]:bl = p
+        corners = []
+        for p in [tl,tr,br,bl]:
+            corners.append((int(round(p[0])),int(round(p[1]))))
+        lights.append(corners)
     return lights
 
 def pair_lights(lights,frame,mode):

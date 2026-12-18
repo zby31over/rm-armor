@@ -20,6 +20,14 @@ BINARY_THRESHOLD = 160
 MIN_AREA =100
 MIN_HW_RATIO = 2.0
 
+# 小尺寸橙灯条复审：橙色灯条经 R 通道掩码后常只剩高亮核心，轮廓面积被切到 50~100。
+# 第3634帧橙车"3"右侧灯条 area=99 被 MIN_AREA=100 拒掉（左侧 138 通过）→ 同板只检出
+# 一根灯条、配不成对。放行条件三选三：面积 > ORANGE_MIN_AREA(50)、橙色掩码占其 bbox
+# ≥50%、局部对比度 ≥ ORANGE_SMALL_CONTRAST(180，真LED 水平，反光最高 116/门限130)。
+# 常规灯条仍走 MIN_AREA=100。基准帧1500 无可放行候选，2.039m/0.181px 不变。
+ORANGE_MIN_AREA = 50
+ORANGE_SMALL_CONTRAST = 180
+
 #默认输入
 VIDEO_PATH = "C:/Users/ZBY/Videos/original_video.mp4"
 DEFAULT_FRAME = 1500
