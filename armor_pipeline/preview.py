@@ -14,6 +14,48 @@ strict = True     # 配对模式：默认 True=按车分开(pair_by_car)，结�
 
 zs = []           # 逐帧 Z 序列，给滑动平均用（窗口 config.FILTER_K，与 main.py --filter 同口径）
 
+# 画轴的位姿历史：只平滑"画面上的坐标轴"，HUD 的 T/R 仍是每帧 PnP 原始输出
+pose_hist = []
+
+_K = np.array(config.K, dtype=np.float64)   # 投影用，把 tvec 投到像素判断"换目标"
+_D = np.array(config.D, dtype=np.float64)
+
+
+def _to_pixel(tvec):
+    """把相机系三维点投影到像素坐标，用于判断板中心在画面上的跳变。"""
+    p, _ = cv2.projectPoints(tvec.reshape(1, 3).astype(np.float64),
+                             np.zeros(3), np.zeros(3), _K, _D)
+    return p.reshape(2)
+
+
+def smooth_pose(rvec, tvec):
+    """只平滑朝向 rvec；位置 tvec 始终用当前帧原始值，轴心永远钉在当前装甲板上。
+
+    换目标检测两条：Z 突变超 FILTER_Z_RATIO，或画面中心跳变超 POSE_JUMP_PX。
+    同一辆车转到侧面时两块板 Z 几乎相同（躲过 Z 判据），必须靠画面位置识别，
+    否则两板位姿被平均 → 轴飞到两板中间空中（第2368帧实例）。
+    """
+    if pose_hist:
+        prev_r, prev_t = pose_hist[-1]
+        dz = abs(tvec[2][0] - prev_t[2][0])
+        jump_px = float(np.linalg.norm(_to_pixel(tvec) - _to_pixel(prev_t)))
+        if (dz > config.FILTER_Z_RATIO * max(abs(prev_t[2][0]), 1e-6)
+                or jump_px > config.POSE_JUMP_PX):
+            pose_hist.clear()
+    pose_hist.append((rvec.copy(), tvec.copy()))
+    if len(pose_hist) > config.FILTER_K:
+        pose_hist.pop(0)
+
+    # 只平滑朝向：旋转向量先转矩阵逐元素平均，再 SVD 投影回 SO(3)，避免 ±2π 等价表示互相抵消
+    Rs = [cv2.Rodrigues(r)[0] for r, _ in pose_hist]
+    R_s = np.mean(Rs, axis=0)
+    U, _, Vt = np.linalg.svd(R_s)
+    if np.linalg.det(U @ Vt) < 0:
+        U[:, 2] *= -1
+    r_s, _ = cv2.Rodrigues(U @ Vt)
+    return r_s, tvec                                            # 位置原样返回：轴心钉在当前板上，不再飞
+
+
 while True:
     ret, frame = cap.read()
     if not ret:          # 读到视频结尾就退出
@@ -56,11 +98,13 @@ while True:
         z_smooth = sum(win) / len(win)
         z_text = "Z raw=%.4fm  Z smooth=%.4fm" % (z_raw, z_smooth)
 
+        r_draw, t_draw = smooth_pose(rvec, tvec)                 # 平滑后的位姿，只用于画轴
         cv2.drawFrameAxes(frame, np.array(config.K, dtype=np.float64),
-                          np.array(config.D, dtype=np.float64), rvec, tvec, 0.06, 3)
+                          np.array(config.D, dtype=np.float64), r_draw, t_draw, 0.06, 3)
         t_text = "T=(%.3f, %.3f, %.3f)m  RMS=%.3fpx" % (tvec[0][0], tvec[1][0], tvec[2][0], rms)
         r_text = "R=(%.3f, %.3f, %.3f)  axis X=red Y=green Z=blue" % (rvec[0][0], rvec[1][0], rvec[2][0])
     else:
+        pose_hist.clear()        # 没配到板时清空位姿历史，避免隔很多帧后拿旧位姿平均
         z_text = "Z raw=--      Z smooth=--"
         t_text = "T=--  RMS=--"
         r_text = "R=--"
