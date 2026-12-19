@@ -106,6 +106,12 @@ python main.py --filter
 
 终端打印逐帧对比表与波动范围，并导出 `filter_result.csv`（`frame,z_raw,z_filtered,status`；被剔除帧标 `dropped:距离不合理`，留证据）。原理 / 选型 / 局限见 `opencv/滤波说明.md`。
 
+**滤波前后对比曲线**（`armor_pipeline/filter_compare.png`，由 `cv08.py` 实跑 10 帧数据绘制，标注了两个配对错板尖峰）：
+
+![滤波前后 Z 对比](armor_pipeline/filter_compare.png)
+
+红线是原始 Z（两个 ≈2.4m 的尖峰是打擂台配错板），蓝线是滑动平均后——尖峰被摊薄、真值趋势保留。波动范围 `max−min` 从 **0.3522m → 0.1325m（↓62.4%）**。主链 `--filter` 更进一步：先按距离合理性剔除这类系统性错板帧（锚 ±25%），再对保留帧做滑动平均，实测波动 **0.0092m → 0.0033m（↓64%）**，逐帧证据在 `filter_result.csv`。
+
 ---
 
 ## 目录结构
