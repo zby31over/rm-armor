@@ -12,7 +12,11 @@ base_threshold = config.BINARY_THRESHOLD
 
 strict = True     # 配对模式：默认 True=按车分开(pair_by_car)，结构上杜绝跨车错配；按 k 切到全局(pair_all)对比
 
-zs = []           # 逐帧 Z 序列，给滑动平均用（窗口 config.FILTER_K，与 main.py --filter 同口径）
+zs = []           # 逐帧 Z 序列（原始），给滑动平均用
+z_smooth_hist = []  # 与 zs 一一对齐的滤波值，专门喂给实时曲线
+
+# 实时 Z 对比曲线（画在主画面上，导出的视频自带）：红=原始，蓝=滑动平均
+SCOPE_N = 120     # 曲线显示最近多少帧
 
 # 画轴的位姿历史：只平滑"画面上的坐标轴"，HUD 的 T/R 仍是每帧 PnP 原始输出
 pose_hist = []
@@ -56,6 +60,53 @@ def smooth_pose(rvec, tvec):
     return r_s, tvec                                            # 位置原样返回：轴心钉在当前板上，不再飞
 
 
+def draw_z_scope(frame):
+    """右上角画滚动曲线：红=原始Z，蓝=滑动平均Z。画在主画面上，导出视频自带。"""
+    n = min(len(zs), len(z_smooth_hist))
+    if n < 2:
+        return
+    h, w = frame.shape[:2]
+    # 面板尺寸按画面宽度自适应，最大 480x150
+    sw, sh = 480, 160
+    x0, y0 = w - sw - 30, 30
+
+    # 半透明底色
+    roi = frame[y0:y0 + sh, x0:x0 + sw]
+    cv2.rectangle(roi, (0, 0), (sw - 1, sh - 1), (30, 30, 30), -1)
+    cv2.addWeighted(roi, 0.55, np.zeros_like(roi), 0.45, 0, roi)
+
+    raws = zs[-n:]
+    smooths = z_smooth_hist[-n:]
+    allv = raws + smooths
+    zmin, zmax = min(allv), max(allv)
+    span = max(zmax - zmin, 0.05)
+    zmin -= span * 0.15
+    zmax += span * 0.15
+
+    pad_x, pad_top, pad_bot = 46, 26, 18
+    plot_w = sw - pad_x - 12
+    plot_h = sh - pad_top - pad_bot
+
+    def ypix(z):
+        return int(pad_top + plot_h * (zmax - z) / (zmax - zmin))
+
+    xs = [int(pad_x + plot_w * i / (n - 1)) for i in range(n)]
+    yr = [ypix(z) for z in raws]
+    yf = [ypix(z) for z in smooths]
+
+    for i in range(1, n):
+        cv2.line(roi, (xs[i - 1], yr[i - 1]), (xs[i], yr[i]), (80, 80, 255), 2, cv2.LINE_AA)
+        cv2.line(roi, (xs[i - 1], yf[i - 1]), (xs[i], yf[i]), (255, 160, 60), 2, cv2.LINE_AA)
+
+    # 标题 / 图例 / 纵轴刻度
+    cv2.putText(roi, "Z scope  raw(red) vs smooth(blue)", (8, 16),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 255, 255), 1, cv2.LINE_AA)
+    cv2.putText(roi, "%.2fm" % zmax, (2, pad_top + 4),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.36, (200, 200, 200), 1, cv2.LINE_AA)
+    cv2.putText(roi, "%.2fm" % zmin, (2, sh - 4),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.36, (200, 200, 200), 1, cv2.LINE_AA)
+
+
 while True:
     ret, frame = cap.read()
     if not ret:          # 读到视频结尾就退出
@@ -96,6 +147,7 @@ while True:
         zs.append(z_raw)
         win = zs[-config.FILTER_K:]                  # 当前帧 + 前 k-1 帧
         z_smooth = sum(win) / len(win)
+        z_smooth_hist.append(z_smooth)
         z_text = "Z raw=%.4fm  Z smooth=%.4fm" % (z_raw, z_smooth)
 
         r_draw, t_draw = smooth_pose(rvec, tvec)                 # 平滑后的位姿，只用于画轴
@@ -108,6 +160,7 @@ while True:
         z_text = "Z raw=--      Z smooth=--"
         t_text = "T=--  RMS=--"
         r_text = "R=--"
+    draw_z_scope(frame)
     cv2.putText(frame, z_text, (20, 78), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
     cv2.putText(frame, t_text, (20, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
     cv2.putText(frame, r_text, (20, 146), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
